@@ -43,3 +43,7 @@ Tezkor tugmalar: `⌃⌥V` clipboard, `⌃⌥N` bosh sahifa, `Esc` yopish.
 - `Icon/make-icon.swift`: logo. Tahrirlagach `swift Icon/make-icon.swift`ni ishga tushiring.
 
 Sinov: `./build.sh debug /tmp/nh && mkdir -p /tmp/nh-out && open -n /tmp/nh/NotchHub.app --args --selftest /tmp/nh-out`. Natija `/tmp/nh-out/results.txt`da. Musiqa bandlari o'tishi uchun maxsus sinov pleyeri kerak.
+
+## Litsenziya
+
+[MIT](LICENSE)
