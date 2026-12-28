@@ -19,7 +19,11 @@ MacBook notchida ishlaydigan ko'p funksiyali panel. Sichqonchani notchga olib bo
 
 ## O'rnatish
 
-macOS 14 yoki yangisi kerak. Xcode shart emas, Command Line Tools yetadi (`xcode-select --install`).
+Tayyor ilovani [Releases](https://github.com/khamdullaevuz/NotchHub/releases/latest) sahifasidan yuklab oling (Apple Silicon, macOS 14+). Birinchi ochishda macOS bloklasa: **System Settings › Privacy & Security › Open Anyway**.
+
+### Manba koddan yig'ish
+
+Xcode shart emas, Command Line Tools yetadi (`xcode-select --install`).
 
 ```bash
 ./build.sh
@@ -43,6 +47,10 @@ Tezkor tugmalar: `⌃⌥V` clipboard, `⌃⌥N` bosh sahifa, `Esc` yopish.
 - `Icon/make-icon.swift`: logo. Tahrirlagach `swift Icon/make-icon.swift`ni ishga tushiring.
 
 Sinov: `./build.sh debug /tmp/nh && mkdir -p /tmp/nh-out && open -n /tmp/nh/NotchHub.app --args --selftest /tmp/nh-out`. Natija `/tmp/nh-out/results.txt`da. Musiqa bandlari o'tishi uchun maxsus sinov pleyeri kerak.
+
+## Yangi reliz
+
+`Info.plist`dagi versiyani va `.github/release-notes.md`ni yangilang, commit qiling, keyin `git tag v1.0.1 && git push origin main v1.0.1`. Qolganini GitHub Actions bajaradi.
 
 ## Litsenziya
 

@@ -1,0 +1,25 @@
+# Pushing a tag such as v1.0.0 builds the app and publishes a release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches the app version
+        run: test "$GITHUB_REF_NAME" = "v$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+      - run: ./build.sh
+      - name: Package
+        run: |
+          codesign --verify --deep --strict build/NotchHub.app
+          ditto -c -k --keepParent build/NotchHub.app NotchHub.zip
+          shasum -a 256 NotchHub.zip > NotchHub.zip.sha256
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" NotchHub.zip NotchHub.zip.sha256 --verify-tag --title "NotchHub $GITHUB_REF_NAME" --notes-file .github/release-notes.md
