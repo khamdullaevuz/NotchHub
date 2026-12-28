@@ -71,14 +71,28 @@ enum SelfTest {
         let top = NSPoint(x: c.screen.frame.midX, y: c.screen.frame.maxY), away = NSPoint(x: c.screen.frame.midX, y: c.screen.frame.minY + 50)
         shoot("closed"); pointer = { top }
         await wait(0.4); check("sichqoncha bilan ochildi", c.state.open)
-        pointer = { away }; await wait(1.2)
+        await wait(0.6)
+        let n = c.state.notch.width, edge = c.screen.frame.maxY - 12
+        func hits(_ x: CGFloat, _ y: CGFloat) -> Bool { NSWindow.windowNumber(at: NSPoint(x: top.x + x, y: y), belowWindowWithWindowNumber: 0) == c.panel.windowNumber }
+        check("ochiq panel menyu qatoridagi bosishlarni to'smaydi", !hits(-n / 2 - 40, edge) && !hits(n / 2 + 40, edge) && !hits(280, edge))
+        check("panelning o'zi bosiladi", hits(-200, c.screen.frame.maxY - c.state.neck - 60))
+        pointer = { NSPoint(x: top.x + n / 2 + 60, y: edge) }; await wait(0.7)
+        check("menyuga o'tilganda panel yopildi", !c.state.open)
+        c.open(.home); pointer = { away }; await wait(1.2)
         check("ketganda yopildi", !c.state.open)
-        check("yopilganda oyna kichraydi", c.panel.frame.width < 300 && c.panel.frame.height < 40)
-        c.fileDragged(NSPoint(x: top.x + 60, y: top.y - 20)); check("fayl yaqinlashganda bo'lim ochildi", c.state.open && c.state.tab == .files)
+        check("yopilganda oyna kichraydi", c.panel.frame.width <= n + 1 && c.panel.frame.height < 45)
+        c.fileDragged(NSPoint(x: top.x + 60, y: top.y - 50)); check("fayl yaqinlashganda bo'lim ochildi", c.state.open && c.state.tab == .files)
         c.mouseDown(away); check("tashqariga bosilganda yopildi", !c.state.open)
         c.toggle(.clipboard); await wait(0.6); check("tezkor tugma ochdi", c.state.open && c.state.tab == .clipboard)
         check("qidiruv maydoni fokusda", c.panel.firstResponder is NSTextView)
         c.toggle(.clipboard); check("tezkor tugma yopdi", !c.state.open)
+
+        // Opening frame by frame
+        await wait(0.6); c.open(.home, sticky: true)
+        for i in 0..<6 { await wait(0.035); shoot("f\(i)") }
+        c.close()
+        for i in 0..<4 { await wait(0.035); shoot("g\(i)") }
+        await wait(0.5)
 
         // Timer
         timer.set(seconds: 1); timer.toggle(); await wait(0.2)

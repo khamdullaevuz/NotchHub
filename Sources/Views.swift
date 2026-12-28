@@ -9,55 +9,44 @@ typealias ViewState = SwiftUI.State
 
 // MARK: - Shell
 
-struct NotchShape: Shape {
-    var flare: CGFloat
-    var radius: CGFloat
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { .init(flare, radius) }
-        set { flare = newValue.first; radius = newValue.second }
-    }
-    func path(in r: CGRect) -> Path {
-        let f = max(flare, 0), b = max(min(radius, r.height - f), 0)
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: r.minY))
-        p.addQuadCurve(to: CGPoint(x: r.minX + f, y: r.minY + f), control: CGPoint(x: r.minX + f, y: r.minY))
-        p.addLine(to: CGPoint(x: r.minX + f, y: r.maxY - b))
-        p.addQuadCurve(to: CGPoint(x: r.minX + f + b, y: r.maxY), control: CGPoint(x: r.minX + f, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.maxX - f - b, y: r.maxY))
-        p.addQuadCurve(to: CGPoint(x: r.maxX - f, y: r.maxY - b), control: CGPoint(x: r.maxX - f, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.maxX - f, y: r.minY + f))
-        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY), control: CGPoint(x: r.maxX - f, y: r.minY))
-        p.closeSubpath()
-        return p
-    }
-}
-
 struct NotchView: View {
     @ObservedObject var state: NotchState
     @ObservedObject private var shelf = ShelfStore.shared
     let controller: WeakController
 
     var body: some View {
-        let size = state.body, shape = NotchShape(flare: state.flare, radius: state.open ? 26 : 9)
         ZStack(alignment: .top) {
-            Color.black
-            if state.open {
-                VStack(spacing: 0) {
-                    header.frame(height: state.header)
-                    page
-                        .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 16)
-                        .frame(width: size.width, height: state.tab.height, alignment: .top)
-                        .id(state.tab)
-                        .transition(.identity)   // cross-fading would draw two pages at once
+            // The drawer slides down from under the menu bar and back up; it never grows sideways.
+            ZStack(alignment: .top) {
+                if state.open {
+                    VStack(spacing: 0) {
+                        header.frame(height: state.header)
+                        page
+                            .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 16)
+                            .frame(width: NotchState.width, height: state.tab.height, alignment: .top)
+                            .id(state.tab)
+                            .transition(.identity)   // cross-fading would draw two pages at once
+                    }
+                    .background(.black)
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .transition(.move(edge: .top))
                 }
-                .transition(.opacity)
-            } else if state.wings {
-                CompactView(notchWidth: state.notch.width).frame(height: state.notch.height).transition(.opacity)
             }
+            .frame(width: NotchState.width, alignment: .top)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .clipped()
+            .padding(.top, state.neck)
+
+            // The notch itself, joined to the drawer while it is open.
+            ZStack(alignment: .top) {
+                UnevenRoundedRectangle(bottomLeadingRadius: state.open ? 0 : 9, bottomTrailingRadius: state.open ? 0 : 9).fill(.black)
+                if state.wings && !state.open {
+                    CompactView().frame(width: state.notch.width - 24, height: 3).padding(.top, state.notch.height)
+                }
+            }
+            .frame(width: state.notch.width, height: state.open ? state.neck : state.notch.height + (state.wings ? NotchState.strip : 0))
+            .transaction { $0.animation = nil }
         }
-        .frame(width: size.width + state.flare * 2, height: size.height, alignment: .top)
-        .clipShape(shape)
-        .contentShape(shape)
         .onDrop(of: [.fileURL, .image, .url, .text], isTargeted: Binding(get: { shelf.targeted }, set: { on in
             guard !DragSourceView.dragging else { return }
             shelf.targeted = on
@@ -72,7 +61,7 @@ struct NotchView: View {
     private var header: some View {
         HStack(spacing: 0) {
             HStack(spacing: 2) { ForEach(Tab.left, id: \.self, content: tabButton) }
-            Spacer(minLength: state.notch.width)
+            Spacer()
             HStack(spacing: 2) { ForEach(Tab.right, id: \.self, content: tabButton) }
         }
         .padding(.horizontal, 14)
@@ -165,25 +154,20 @@ struct Empty: View {
 
 // MARK: - Collapsed
 
+/// Thin progress line: orange for a timer, the cover's colour for music.
 struct CompactView: View {
-    let notchWidth: CGFloat
     @ObservedObject private var media = MediaModel.shared
     @ObservedObject private var timer = TimerModel.shared
     var body: some View {
-        HStack(spacing: 0) {
-            Group {
-                if media.playing && media.hasTrack { Artwork(size: 20, corner: 5) }
-                else { Image(systemName: "timer").font(.system(size: 12, weight: .semibold)).foregroundStyle(.orange) }
-            }.frame(width: NotchState.wing)
-            Color.clear.frame(width: notchWidth)
-            Group {
-                if timer.started {
-                    TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                        Text(TimerModel.format(timer.remaining)).font(.system(size: 11, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(.orange).minimumScaleFactor(0.7).lineLimit(1)
-                    }
-                } else { Equalizer(active: media.playing, color: media.tint) }
-            }.frame(width: NotchState.wing)
+        TimelineView(.periodic(from: .now, by: 1)) { c in
+            let part = timer.started ? timer.remaining / max(timer.total, 1)
+                : (media.duration > 0 ? media.elapsed(at: c.date) / media.duration : 1)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.18))
+                    Capsule().fill(timer.started ? .orange : media.tint).frame(width: g.size.width * min(max(part, 0), 1))
+                }
+            }
         }
     }
 }
@@ -837,7 +821,7 @@ struct SettingsView: View {
         HStack(alignment: .top, spacing: 24) {
             VStack(spacing: 9) {
                 row("Sichqoncha borganda ochilsin", $s.openOnHover)
-                row("Yopiq holatda musiqa va taymer", $s.liveActivity)
+                row("Notch ostida musiqa/taymer chizig'i", $s.liveActivity)
                 row("Barcha ekranlarda ko'rsatish", $s.allScreens)
                 row("Trackpad tebranishi", $s.haptics)
                 row("Clipboardni yozib borish", $s.recordClipboard)

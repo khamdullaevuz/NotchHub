@@ -60,11 +60,14 @@ final class NotchState: ObservableObject {
     @Published var wings = false
     var viaKeyboard = false
     let notch: CGSize
-    init(notch: CGSize) { self.notch = notch }
+    /// Height of the menu bar. The open panel hangs below it, joined to the notch by a neck.
+    let neck: CGFloat
+    init(notch: CGSize, menuBar: CGFloat = 0) { self.notch = notch; neck = max(notch.height, menuBar) }
 
     static let width: CGFloat = 640
-    static let wing: CGFloat = 46
-    var header: CGFloat { max(notch.height, 32) }
+    /// Progress line under the closed notch while music or a timer runs.
+    static let strip: CGFloat = 5
+    let header: CGFloat = 38
 
     struct Layout: Equatable { var open: Bool; var tab: Tab; var wings: Bool }
     var layout: Layout {
@@ -75,13 +78,12 @@ final class NotchState: ObservableObject {
             if wings != newValue.wings { wings = newValue.wings }
         }
     }
-    func flare(_ l: Layout) -> CGFloat { l.open ? 10 : (l.wings ? 6 : 0) }
-    /// Size of the black body, without the flares at the top corners.
+    /// Never wider than the notch at menu bar height: other apps' menus and icons live there,
+    /// and macOS does not tell us where they are.
     func body(_ l: Layout) -> CGSize {
-        l.open ? CGSize(width: Self.width, height: header + l.tab.height)
-               : CGSize(width: notch.width + (l.wings ? Self.wing * 2 : 0), height: notch.height)
+        l.open ? CGSize(width: Self.width, height: neck + header + l.tab.height)
+               : CGSize(width: notch.width, height: notch.height + (l.wings ? Self.strip : 0))
     }
-    var flare: CGFloat { flare(layout) }
     var body: CGSize { body(layout) }
 }
 
@@ -107,12 +109,13 @@ final class NotchController {
     private var pendingShrink: DispatchWorkItem?
     private var watcher: Timer?
     private var sticky = false
-    static let spring = Animation.spring(response: 0.27, dampingFraction: 0.9)
+    static let spring = Animation.spring(response: 0.32, dampingFraction: 0.95)
 
     init(screen: NSScreen) {
         self.screen = screen
         if let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea, screen.safeAreaInsets.top > 0 {
-            state = NotchState(notch: CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top))
+            state = NotchState(notch: CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top),
+                               menuBar: screen.frame.maxY - screen.visibleFrame.maxY)
         } else {
             let bar = screen.frame.maxY - screen.visibleFrame.maxY
             state = NotchState(notch: CGSize(width: 170, height: bar > 20 ? bar : 25))
@@ -148,13 +151,18 @@ final class NotchController {
 
     private func frame(for l: NotchState.Layout) -> NSRect {
         let size = state.body(l)
-        let w = size.width + state.flare(l) * 2, h = size.height
+        let w = size.width, h = size.height
         return NSRect(x: (screen.frame.midX - w / 2).rounded(), y: screen.frame.maxY - h, width: w, height: h)
     }
-    private var bodyRect: NSRect {
-        let s = state.body
+    /// Whether a screen point is on the visible black shape, neck included, give or take `margin`.
+    private func covers(_ p: NSPoint, margin: CGFloat = 0) -> Bool {
+        let s = state.body, top = screen.frame.maxY, mid = screen.frame.midX
+        func box(_ w: CGFloat, _ from: CGFloat, _ to: CGFloat) -> Bool {
+            NSRect(x: mid - w / 2, y: top - to, width: w, height: to - from).insetBy(dx: -margin, dy: -margin).contains(p)
+        }
         // One extra point on top: the pointer can sit exactly on the screen edge.
-        return NSRect(x: screen.frame.midX - s.width / 2, y: screen.frame.maxY - s.height, width: s.width, height: s.height + 1)
+        guard state.open else { return box(s.width, -1, s.height) }
+        return box(state.notch.width, -1, state.neck) || box(s.width, state.neck, s.height)
     }
 
     /// Grow the window at once so the animation has room; shrink it only after the animation ends.
@@ -164,7 +172,11 @@ final class NotchController {
         guard next != state.layout else { return }
         pendingShrink?.cancel()
         let target = frame(for: next), union = panel.frame.union(target)
-        if union != panel.frame { panel.setFrame(union, display: false) }
+        if union != panel.frame {
+            panel.setFrame(union, display: false)
+            // Settle the new window size now, or SwiftUI animates it too and the panel opens sideways.
+            panel.contentView?.layoutSubtreeIfNeeded()
+        }
         withAnimation(Self.spring) { state.layout = next }
         guard union != target else { return }
         let w = DispatchWorkItem { [weak self] in self?.panel.setFrame(target, display: false) }
@@ -211,7 +223,7 @@ final class NotchController {
     }
 
     private func checkLeave() {
-        let inside = bodyRect.insetBy(dx: -8, dy: -8).contains(pointer())
+        let inside = covers(pointer(), margin: 8)
         if inside { sticky = false }
         let editing = panel.isKeyWindow && panel.firstResponder is NSTextView
         if inside || sticky || editing || NSEvent.pressedMouseButtons != 0 {
@@ -226,12 +238,12 @@ final class NotchController {
     /// Called about ten times a second while closed.
     func pointerAt(_ p: NSPoint) {
         guard !state.open else { return }
-        if bodyRect.contains(p), Settings.shared.openOnHover {
+        if covers(p), Settings.shared.openOnHover {
             guard pendingOpen == nil else { return }
             let w = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.pendingOpen = nil
-                if self.bodyRect.contains(pointer()) { self.open() }
+                if self.covers(pointer()) { self.open() }
             }
             pendingOpen = w
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.07, execute: w)
@@ -240,11 +252,11 @@ final class NotchController {
 
     /// A file is being dragged somewhere on screen: open the shelf when it gets close.
     func fileDragged(_ p: NSPoint) {
-        if !state.open, bodyRect.insetBy(dx: -50, dy: -30).contains(p) { open(.files) }
+        if !state.open, covers(p, margin: 40) { open(.files) }
     }
 
     func mouseDown(_ p: NSPoint) {
-        if state.open { if !bodyRect.contains(p) { close() } } else if bodyRect.contains(p) { open() }
+        if state.open { if !covers(p) { close() } } else if covers(p) { open() }
     }
 }
 
