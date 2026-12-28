@@ -250,8 +250,9 @@ sealed class Panel : Window
 
     public void Pointer(Native.POINT p, bool down, bool clicked)
     {
-        if (down && !wasDown) { pressedAt = p; pressedInside = IsOpen && OnDrawer(p, 0); }
-        var fresh = down && !wasDown; wasDown = down;
+        // A quick tap is over before the next look; `clicked` still tells that it happened.
+        var fresh = (down || clicked) && !wasDown; wasDown = down;
+        if (fresh) { pressedAt = p; pressedInside = IsOpen && OnDrawer(p, 0); }
         var now = DateTime.UtcNow;
 
         if (IsOpen)

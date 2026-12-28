@@ -60,7 +60,7 @@ static class SelfTest
         Say($"ekran {s.Full.Width}x{s.Full.Height}, masshtab {s.Scale}, ish maydoni tepasi {s.Work.Top}");
 
         // An ordinary window underneath, standing in for the user's program.
-        var behind = new Window { Title = "Pastdagi ilova", Left = 0, Top = 0, Width = 1000, Height = 600, WindowStyle = WindowStyle.None, Background = Brushes.SteelBlue, Content = new TextBox { Margin = new(20, 400, 20, 20), Text = "yozuv" } };
+        var behind = new Window { Title = "Pastdagi ilova", Left = 0, Top = 0, Width = 1000, Height = 600, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Background = Brushes.SteelBlue, Content = new TextBox { Margin = new(20, 400, 20, 20), Text = "yozuv" } };
         var clicks = 0; behind.PreviewMouseDown += (_, _) => clicks++;
         behind.Show(); behind.Activate(); await Task.Delay(2500);
         var under = new WindowInteropHelper(behind).Handle; var ours = new WindowInteropHelper(P).Handle;
@@ -110,7 +110,7 @@ static class SelfTest
         ClipStore.TogglePin(ClipStore.Items[0]);
 
         // Every tab, on screen
-        for (var i = 0; i < 60 && Weather.Now is null; i++) await Task.Delay(200);
+        for (var i = 0; i < 225 && Weather.Now is null; i++) await Task.Delay(200);
         ShelfStore.Add([file, folder, Environment.ProcessPath!]);
         foreach (var t in Enum.GetValues<Tab>())
         {
@@ -119,7 +119,7 @@ static class SelfTest
             Check($"bo'lim ochiladi: {t}", P.Current == t && P.IsOpen);
         }
         Check("CPU, xotira va disk o'qildi", Machine.Memory is > 0 and < 1 && Machine.Disk is > 0 and < 1, $"{Machine.Cpu:0.00} {Machine.Memory:0.00} {Machine.Disk:0.00} ovoz {Machine.Volume} {Machine.Outputs.Count}");
-        Check("ob-havo yuklandi", Weather.Now is not null);
+        Check("ob-havo yuklandi", Weather.Now is not null, Weather.Problem);
 
         await Move(mid, top + Px(450)); await Task.Delay(1000);
         Check("sichqoncha ketganda yopiladi", !P.IsOpen && !P.IsVisible && At(mid, top + 1) == under);

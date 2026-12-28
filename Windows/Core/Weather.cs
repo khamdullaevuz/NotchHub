@@ -13,6 +13,7 @@ static class Weather
 {
     public static Forecast? Now { get; private set; }
     public static bool Failed { get; private set; }
+    public static string Problem { get; private set; } = "";
     public static List<City> Results { get; private set; } = [];
     public static event Action? Changed;
     private static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(20) };
@@ -30,7 +31,7 @@ static class Weather
     public static async void Refresh()
     {
         var c = Settings.Current.City;
-        Forecast? f = null;
+        Forecast? f = null; var problem = "";
         try
         {
             var url = FormattableString.Invariant($"https://api.open-meteo.com/v1/forecast?latitude={c.Lat}&longitude={c.Lon}")
@@ -39,11 +40,13 @@ static class Weather
                 + "&wind_speed_unit=ms&timezone=auto&forecast_days=6";
             f = Parse(await http.GetStringAsync(url).ConfigureAwait(false));
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { problem = e.GetType().Name + ": " + e.Message; }
         Ui.Post(() =>
         {
             if (c != Settings.Current.City) return;
-            Failed = f is null;
+            Failed = f is null; Problem = problem;
+            // At sign-in the network is often not up yet, so do not wait for the next full round.
+            timer?.Change(TimeSpan.FromSeconds(Failed ? 30 : 1200), TimeSpan.FromMinutes(20));
             if (f is not null) Now = f;
             Changed?.Invoke();
         });
