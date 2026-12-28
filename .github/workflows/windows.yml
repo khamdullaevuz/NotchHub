@@ -29,7 +29,12 @@ jobs:
           $out = "$env:RUNNER_TEMP/selftest"
           $p = Start-Process "$env:RUNNER_TEMP/debug/NotchHub.exe" -ArgumentList '--selftest', "`"$out`"" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Error 'The self-test did not finish'; exit 1 }
-          Get-Content "$out/results.txt" -Encoding utf8
+          $lines = Get-Content "$out/results.txt" -Encoding utf8
+          $lines
+          # Annotations are readable without signing in, unlike the log.
+          $note = { param($kind, $text) if ($text) { Write-Host "::$kind title=Self-test::$((($text -join "`n") -replace '%', '%25') -replace "`r?`n", '%0A')" } }
+          & $note error ($lines | Where-Object { $_ -like 'XATO*' -or $_ -like '   at *' } | Select-Object -First 40)
+          & $note notice ($lines | Where-Object { $_ -like '      *' -or $_ -like 'OK*' })
           exit $p.ExitCode
       - uses: actions/upload-artifact@v4
         if: always()
