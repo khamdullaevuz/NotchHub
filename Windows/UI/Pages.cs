@@ -442,7 +442,8 @@ sealed class SystemPage : Page
     public SystemPage()
     {
         RowDefinitions.Add(new() { Height = GridLength.Auto }); RowDefinitions.Add(new() { Height = new(42) }); RowDefinitions.Add(new());
-        foreach (var g in new[] { cpu, memory, disk, battery }) { gauges.ColumnDefinitions.Add(new()); Grid.SetColumn(g, gauges.Children.Count); gauges.Children.Add(g); if (g != cpu) g.Margin = new(10, 0, 0, 0); }
+        foreach (var g in new[] { cpu, memory, disk, battery }) { gauges.ColumnDefinitions.Add(new()); Grid.SetColumn(g, gauges.Children.Count); gauges.Children.Add(g); g.Margin = new(5, 0, 5, 0); }
+        gauges.Margin = new(-5, 0, -5, 0);
         Children.Add(gauges);
         awake = new("Uxlamasin", "\uEC32", Machine.ToggleAwake, "Ekran o'chib qolmasin");
         percent.Width = 36; percent.TextAlignment = TextAlignment.Right; DockPanel.SetDock(awake, Dock.Right); DockPanel.SetDock(percent, Dock.Right);
