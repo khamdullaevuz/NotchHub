@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks for the parts that do not need Windows. They run on any system. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DotNet Condition="'$(DotNet)' == ''">8.0</DotNet>
+    <TargetFramework>net$(DotNet)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="../Core/*.cs" /></ItemGroup>
+</Project>

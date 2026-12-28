@@ -1,0 +1,54 @@
+# Builds the Windows app and drives it on a real Windows desktop: pointer, keyboard, clipboard, drag and drop.
+name: Windows
+on:
+  push:
+    branches: ["**"]
+    paths: ["Windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Shared logic tests
+        run: dotnet run --project Windows/Tests -p:DotNet=10.0
+      - name: Self-test on the desktop
+        shell: pwsh
+        run: |
+          dotnet build Windows/NotchHub.csproj -c Debug -p:DotNet=10.0 -o "$env:RUNNER_TEMP/debug"
+          if ($LASTEXITCODE) { exit 1 }
+          $out = "$env:RUNNER_TEMP/selftest"
+          $p = Start-Process "$env:RUNNER_TEMP/debug/NotchHub.exe" -ArgumentList '--selftest', "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Error 'The self-test did not finish'; exit 1 }
+          Get-Content "$out/results.txt" -Encoding utf8
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-selftest
+          path: ${{ runner.temp }}/selftest
+          if-no-files-found: ignore
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          foreach ($cpu in 'x64', 'arm64') {
+            dotnet publish Windows/NotchHub.csproj -c Release -r "win-$cpu" -p:DotNet=10.0 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o "out/$cpu"
+            if ($LASTEXITCODE) { exit 1 }
+            Compress-Archive "out/$cpu/NotchHub.exe" "dist/NotchHub-windows-$cpu.zip"
+            $hash = (Get-FileHash "dist/NotchHub-windows-$cpu.zip").Hash.ToLower()
+            "$hash  NotchHub-windows-$cpu.zip" | Set-Content "dist/NotchHub-windows-$cpu.zip.sha256"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: dist

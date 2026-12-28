@@ -1,25 +1,57 @@
-# Pushing a tag such as v1.0.0 builds the app and publishes a release.
+# Pushing a tag such as v1.0.0 builds both apps and publishes a release.
 name: Release
 on:
   push:
     tags: ["v*"]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  release:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches both app versions
+        run: |
+          python3 - <<'PY'
+          import os, plistlib, re
+          mac = plistlib.load(open("Info.plist", "rb"))["CFBundleShortVersionString"]
+          win = re.search(r"<Version>(.*?)</Version>", open("Windows/NotchHub.csproj").read())[1]
+          tag = os.environ["GITHUB_REF_NAME"]
+          assert tag == f"v{mac}" == f"v{win}", (tag, mac, win)
+          PY
+  windows:
+    needs: version
+    uses: ./.github/workflows/windows.yml
+  mac:
+    needs: version
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Check that the tag matches the app version
-        run: test "$GITHUB_REF_NAME" = "v$(plutil -extract CFBundleShortVersionString raw Info.plist)"
       - run: ./build.sh
       - name: Package
         run: |
           codesign --verify --deep --strict build/NotchHub.app
-          ditto -c -k --keepParent build/NotchHub.app NotchHub.zip
-          shasum -a 256 NotchHub.zip > NotchHub.zip.sha256
+          mkdir dist
+          ditto -c -k --keepParent build/NotchHub.app dist/NotchHub.zip
+          cd dist && shasum -a 256 NotchHub.zip > NotchHub.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-app
+          path: dist
+  publish:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "*-app"
+          path: dist
+          merge-multiple: true
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" NotchHub.zip NotchHub.zip.sha256 --verify-tag --title "NotchHub $GITHUB_REF_NAME" --notes-file .github/release-notes.md
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "NotchHub $GITHUB_REF_NAME" --notes-file .github/release-notes.md
