@@ -68,7 +68,7 @@ macOS sinovi: `./build.sh debug /tmp/nh && mkdir -p /tmp/nh-out && open -n /tmp/
 
 ## Yangi reliz
 
-`Info.plist` va `Windows/NotchHub.csproj`dagi versiyani (ikkalasi bir xil bo'lsin) hamda `.github/release-notes.md`ni yangilang, commit qiling, `git push origin main` qiling, keyin tagni alohida yuboring: `git tag v1.0.2 && git push origin v1.0.2`. Qolganini GitHub Actions bajaradi.
+`Info.plist` va `Windows/NotchHub.csproj`dagi versiyani (ikkalasi bir xil bo'lsin) hamda `.github/release-notes.md`ni yangilang, commit qiling, `git push origin main` qiling, keyin tagni alohida yuboring: `git tag v1.1.1 && git push origin v1.1.1`. Qolganini GitHub Actions bajaradi.
 
 ## Litsenziya
 

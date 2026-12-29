@@ -1,13 +1,21 @@
-### O'zgarishlar
+### Yangilik: Windows versiyasi
 
-- Panel endi menyu qatoridagi menyu va ikonkalarni yopmaydi: qator ostidan ochiladi, yonidagilar bosiladigan bo'lib qoladi.
-- Ochilish animatsiyasi to'g'ri tepadan pastga tushadi.
-- Yopiq holatda musiqa va taymer notch ostidagi ingichka chiziqda ko'rinadi. Sozlamalarda o'chirsa bo'ladi.
+NotchHub endi Windows'da ham ishlaydi. Panel ekranning tepa chetidan tushadi: sichqonchani tepaning o'rtasida chorak soniya tutib turing yoki `Ctrl+Alt+V` (clipboard), `Ctrl+Alt+N` (bosh sahifa) tugmalarini bosing. Yopiq paytda ekranda hech narsa turmaydi.
+
+Bu Windows uchun birinchi versiya. Musiqa boshqaruvi, ovoz balandligi, kamera va "Ulashish" hali turli kompyuterlarda sinalmagan. Muammo chiqsa, [Issues](https://github.com/khamdullaevuz/NotchHub/issues) bo'limiga yozing.
+
+Mac versiyasida o'zgarish yo'q.
+
+### Qaysi faylni yuklash kerak
+
+| Kompyuter | Fayl |
+|---|---|
+| Mac (M1 va yangiroq, macOS 14+) | `NotchHub.zip` |
+| Windows 10 (2004) / 11, Intel yoki AMD | `NotchHub-windows-x64.zip` |
+| Windows, ARM protsessor | `NotchHub-windows-arm64.zip` |
 
 ### O'rnatish
 
-Apple Silicon (M1 va yangiroq) va macOS 14+ kerak.
+**Mac:** eski versiya ishlab tursa, sozlamalaridan "Ilovadan chiqish"ni bosing. `NotchHub.app`ni Applications papkasiga ko'chirib oching. macOS bloklasa: **System Settings › Privacy & Security › Open Anyway**.
 
-1. Eski versiya ishlab tursa, sozlamalaridan "Ilovadan chiqish"ni bosing.
-2. `NotchHub.zip`ni yuklab oching va `NotchHub.app`ni Applications papkasiga ko'chiring.
-3. Ilovani oching. Apple tomonidan tasdiqlanmagani uchun macOS uni bloklashi mumkin: **System Settings › Privacy & Security** bo'limida **Open Anyway** tugmasini bosing.
+**Windows:** arxivdan `NotchHub.exe`ni chiqarib, istalgan papkaga qo'ying va oching, o'rnatish shart emas. SmartScreen ogohlantirsa: **More info › Run anyway**.
